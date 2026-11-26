@@ -1,0 +1,36 @@
+from fastapi import FastAPI
+from app.db.session import engine, base
+
+from app.api.auth import router as auth_router
+from app.api.products import router as product_router
+from app.api.chat import router as chat_router
+from fastapi.middleware.cors import CORSMiddleware
+
+# Automatically create database tables if they do not exist
+base.metadata.create_all(bind=engine)
+
+app = FastAPI(title="Nexus Catalog")
+
+# Configure CORS origins
+origins = [
+    "http://localhost:5173",  
+    "http://127.0.0.1:5173",
+
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Include routers
+app.include_router(auth_router)
+app.include_router(product_router)
+app.include_router(chat_router)
+
+@app.get("/")
+def read_root():
+    return {"message": "Welcome to Nexus Catalog API"}
