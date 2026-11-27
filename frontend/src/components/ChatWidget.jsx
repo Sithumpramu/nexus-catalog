@@ -1,17 +1,24 @@
 import { useState } from "react";
+import ReactMarkdown from "react-markdown";
 import { apiSendChatMessage } from "../api/client";
 
-// Keep one citation per product section, using the highest-scoring chunk
-const deduplicateSources = (rawSources = []) => {
+const MIN_SOURCE_SCORE = 0.45;
+const MAX_SOURCES = 3;
+
+// Drop weak matches, keep the best chunk per product section, and show the top few
+const formatTopSources = (rawSources = []) => {
   const seen = new Map();
   for (const src of rawSources) {
+    if (src.hybrid_score < MIN_SOURCE_SCORE) continue;
     const key = `${src.product_id}-${src.section_header || "general"}`;
     const existing = seen.get(key);
     if (!existing || src.hybrid_score > existing.hybrid_score) {
       seen.set(key, src);
     }
   }
-  return Array.from(seen.values());
+  return Array.from(seen.values())
+    .sort((a, b) => b.hybrid_score - a.hybrid_score)
+    .slice(0, MAX_SOURCES);
 };
 
 export default function ChatWidget() {
@@ -46,7 +53,7 @@ export default function ChatWidget() {
         {
           role: "model",
           content: data.reply,
-          sources: deduplicateSources(data.sources),
+          sources: formatTopSources(data.sources),
         },
       ]);
     } catch (err) {
@@ -71,8 +78,12 @@ export default function ChatWidget() {
     <div style={styles.chatBox}>
       <div style={styles.chatHeader}>
         <span style={{ fontWeight: "600" }}>Nexus Assistant</span>
-        <button onClick={() => setIsOpen(false)} style={styles.closeBtn}>
-          X
+        <button
+          onClick={() => setIsOpen(false)}
+          style={styles.closeBtn}
+          aria-label="Close chat"
+        >
+          ✕
         </button>
       </div>
 
@@ -82,22 +93,33 @@ export default function ChatWidget() {
             key={index}
             style={msg.role === "user" ? styles.userMsg : styles.botMsg}
           >
-            {msg.content}
+            {msg.role === "model" ? (
+              <div className="chat-markdown">
+                <ReactMarkdown disallowedElements={["img"]}>{msg.content}</ReactMarkdown>
+              </div>
+            ) : (
+              msg.content
+            )}
             {msg.role === "model" && msg.sources?.length > 0 && (
               <div style={styles.sources}>
                 <span style={styles.sourcesLabel}>Sources</span>
                 <div style={styles.sourceList}>
                   {msg.sources.map((src) => (
-                    <span
+                    <div
                       key={`${src.product_id}-${src.section_header || "general"}`}
-                      title={`Hybrid match score: ${(src.hybrid_score * 100).toFixed(0)}%`}
-                      style={styles.sourceBadge}
+                      title={`${src.product_name}${src.section_header ? ` · ${src.section_header}` : ""}`}
+                      style={styles.sourceChip}
                     >
-                      <strong style={{ fontWeight: "600" }}>{src.product_name}</strong>
-                      {src.section_header && (
-                        <span style={styles.sourceSection}> · {src.section_header}</span>
-                      )}
-                    </span>
+                      <span style={styles.sourceText}>
+                        <strong style={{ fontWeight: "600" }}>{src.product_name}</strong>
+                        {src.section_header && (
+                          <span style={styles.sourceSection}> · {src.section_header}</span>
+                        )}
+                      </span>
+                      <span style={styles.sourceScore}>
+                        {Math.round(src.hybrid_score * 100)}%
+                      </span>
+                    </div>
                   ))}
                 </div>
               </div>
@@ -153,9 +175,11 @@ const styles = {
     flexDirection: "column",
     overflow: "hidden",
     zIndex: 1000,
+    textAlign: "left",
+    colorScheme: "light",
   },
   chatHeader: {
-    padding: "14px 16px",
+    padding: "14px 18px",
     backgroundColor: "#2563eb",
     color: "#ffffff",
     display: "flex",
@@ -167,7 +191,9 @@ const styles = {
     background: "none",
     border: "none",
     color: "#ffffff",
-    fontSize: "16px",
+    opacity: 0.8,
+    padding: "2px 4px",
+    fontSize: "14px",
     cursor: "pointer",
   },
   messageList: {
@@ -183,22 +209,23 @@ const styles = {
     alignSelf: "flex-end",
     backgroundColor: "#2563eb",
     color: "#ffffff",
-    padding: "8px 12px",
+    padding: "10px 14px",
     borderRadius: "12px 12px 2px 12px",
     fontSize: "13px",
-    maxWidth: "80%",
-    lineHeight: "1.4",
+    maxWidth: "85%",
+    lineHeight: "1.5",
+    whiteSpace: "pre-wrap",
   },
   botMsg: {
     alignSelf: "flex-start",
     backgroundColor: "#ffffff",
     color: "#1f2937",
     border: "1px solid #e5e7eb",
-    padding: "8px 12px",
+    padding: "10px 14px",
     borderRadius: "12px 12px 12px 2px",
     fontSize: "13px",
-    maxWidth: "80%",
-    lineHeight: "1.4",
+    maxWidth: "85%",
+    lineHeight: "1.5",
   },
   sources: {
     marginTop: "8px",
@@ -216,19 +243,38 @@ const styles = {
   },
   sourceList: {
     display: "flex",
-    flexWrap: "wrap",
-    gap: "6px",
+    flexDirection: "column",
+    gap: "4px",
   },
-  sourceBadge: {
-    padding: "2px 10px",
-    backgroundColor: "#f3f4f6",
+  sourceChip: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: "8px",
+    padding: "5px 8px",
+    backgroundColor: "#f9fafb",
     border: "1px solid #e5e7eb",
-    borderRadius: "999px",
+    borderRadius: "8px",
     fontSize: "12px",
     color: "#374151",
   },
+  sourceText: {
+    minWidth: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  },
   sourceSection: {
     color: "#6b7280",
+  },
+  sourceScore: {
+    flexShrink: 0,
+    padding: "0 5px",
+    backgroundColor: "#eff6ff",
+    color: "#2563eb",
+    borderRadius: "4px",
+    fontSize: "10px",
+    fontWeight: "600",
   },
   inputRow: {
     display: "flex",

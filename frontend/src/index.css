@@ -109,3 +109,18 @@ code {
   padding: 4px 8px;
   background: var(--code-bg);
 }
+
+/* Spacing for Markdown inside chat replies */
+.chat-markdown > * + * {
+  margin-top: 8px;
+}
+
+.chat-markdown ul,
+.chat-markdown ol {
+  margin-bottom: 0;
+  padding-left: 18px;
+}
+
+.chat-markdown {
+  overflow-wrap: anywhere;
+}
