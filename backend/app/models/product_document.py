@@ -13,16 +13,16 @@ from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import relationship
 from pgvector.sqlalchemy import VECTOR
 
-from app.db.session import Base 
+from app.db.session import base
 
 
-class ProductDocument(Base):
+class ProductDocument(base):
     __tablename__ = "product_documents"
 
     id = Column(Integer, primary_key=True, index=True)
     product_id = Column(
         Integer,
-        ForeignKey("products.id", ondelete="CASCADE"),
+        ForeignKey("products.id", ondelete="CASCADE"), # delete the document if the product is deleted
         unique=True,
         nullable=False,
         index=True,
@@ -45,7 +45,7 @@ class ProductDocument(Base):
     )
 
 
-class DocumentChunk(Base):
+class DocumentChunk(base):
     __tablename__ = "document_chunks"
 
     id = Column(Integer, primary_key=True, index=True)

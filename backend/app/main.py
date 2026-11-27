@@ -1,10 +1,16 @@
 from fastapi import FastAPI
+from sqlalchemy import text
 from app.db.session import engine, base
 
 from app.api.auth import router as auth_router
 from app.api.products import router as product_router
 from app.api.chat import router as chat_router
 from fastapi.middleware.cors import CORSMiddleware
+from app.models import product, product_document  # Import models to ensure they are registered with SQLAlchemy
+
+# Enable pgvector before creating tables that use the VECTOR type
+with engine.begin() as connection:
+    connection.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
 
 # Automatically create database tables if they do not exist
 base.metadata.create_all(bind=engine)
