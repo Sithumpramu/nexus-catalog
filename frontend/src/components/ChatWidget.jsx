@@ -1,6 +1,19 @@
 import { useState } from "react";
 import { apiSendChatMessage } from "../api/client";
 
+// Keep one citation per product section, using the highest-scoring chunk
+const deduplicateSources = (rawSources = []) => {
+  const seen = new Map();
+  for (const src of rawSources) {
+    const key = `${src.product_id}-${src.section_header || "general"}`;
+    const existing = seen.get(key);
+    if (!existing || src.hybrid_score > existing.hybrid_score) {
+      seen.set(key, src);
+    }
+  }
+  return Array.from(seen.values());
+};
+
 export default function ChatWidget() {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([
@@ -22,10 +35,20 @@ export default function ChatWidget() {
 
     try {
       // Pass existing history (excluding the initial greeting if desired, or all prior turns)
-      const historyToSend = messages.slice(1);
+      // Send only role and content; sources are for display
+      const historyToSend = messages
+        .slice(1)
+        .map(({ role, content }) => ({ role, content }));
       const data = await apiSendChatMessage(trimmed, historyToSend);
 
-      setMessages((prev) => [...prev, { role: "model", content: data.reply }]);
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "model",
+          content: data.reply,
+          sources: deduplicateSources(data.sources),
+        },
+      ]);
     } catch (err) {
       setMessages((prev) => [
         ...prev,
@@ -60,6 +83,25 @@ export default function ChatWidget() {
             style={msg.role === "user" ? styles.userMsg : styles.botMsg}
           >
             {msg.content}
+            {msg.role === "model" && msg.sources?.length > 0 && (
+              <div style={styles.sources}>
+                <span style={styles.sourcesLabel}>Sources</span>
+                <div style={styles.sourceList}>
+                  {msg.sources.map((src) => (
+                    <span
+                      key={`${src.product_id}-${src.section_header || "general"}`}
+                      title={`Hybrid match score: ${(src.hybrid_score * 100).toFixed(0)}%`}
+                      style={styles.sourceBadge}
+                    >
+                      <strong style={{ fontWeight: "600" }}>{src.product_name}</strong>
+                      {src.section_header && (
+                        <span style={styles.sourceSection}> · {src.section_header}</span>
+                      )}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         ))}
         {loading && <div style={styles.botMsg}>Thinking...</div>}
@@ -157,6 +199,36 @@ const styles = {
     fontSize: "13px",
     maxWidth: "80%",
     lineHeight: "1.4",
+  },
+  sources: {
+    marginTop: "8px",
+    paddingTop: "8px",
+    borderTop: "1px solid #e5e7eb",
+  },
+  sourcesLabel: {
+    display: "block",
+    marginBottom: "6px",
+    fontSize: "11px",
+    fontWeight: "600",
+    textTransform: "uppercase",
+    letterSpacing: "0.05em",
+    color: "#6b7280",
+  },
+  sourceList: {
+    display: "flex",
+    flexWrap: "wrap",
+    gap: "6px",
+  },
+  sourceBadge: {
+    padding: "2px 10px",
+    backgroundColor: "#f3f4f6",
+    border: "1px solid #e5e7eb",
+    borderRadius: "999px",
+    fontSize: "12px",
+    color: "#374151",
+  },
+  sourceSection: {
+    color: "#6b7280",
   },
   inputRow: {
     display: "flex",
