@@ -12,9 +12,9 @@ def hybrid_search_chunks(
     product_id: Optional[int] = None,
 ) -> List[dict]:
     """
-    Perform hybrid retrieval combining pgvector cosine similarity and PostgreSQL
-    full-text search (tsvector) with weighted score fusion.
-    """
+    Perform hybrid retrieval combining vector search (pgvector) cosine similarity and PostgreSQL
+    full-text search(key word search) (tsvector) with weighted score fusion.
+    """ 
     embedder = get_embedding_model()
     query_vector = embedder.embed_query(query, output_dimensionality=768)
 

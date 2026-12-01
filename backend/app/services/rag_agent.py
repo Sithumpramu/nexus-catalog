@@ -31,7 +31,7 @@ def build_rag_graph(db: Session):
         temperature=0.2,
     )
 
-    def retrieve_node(state: RAGState) -> dict:
+    def retrieve_node(state: RAGState) -> dict:#grabe top 5chunks from rag_retrieval.py
         chunks = hybrid_search_chunks(
             db=db,
             query=state["message"],
@@ -40,7 +40,7 @@ def build_rag_graph(db: Session):
         )
         return {"retrieved_chunks": chunks}
 
-    def generate_node(state: RAGState) -> dict:
+    def generate_node(state: RAGState) -> dict:#Pastes those 5 chunks + the last 6 chat messages + the user's question into a prompt, sends it to gemini-2.5-flash
         chunks = state.get("retrieved_chunks", [])
         if not chunks:
             return {

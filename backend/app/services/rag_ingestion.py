@@ -26,7 +26,7 @@ def get_embedding_model() -> GoogleGenerativeAIEmbeddings:
         output_dimensionality=768,
     )
 
-
+#two-stage Structure-Aware + Recursive Character chunking
 def chunk_markdown_document(markdown_text: str) -> List[dict]:
     """Slice Markdown spec sheets by headings first, then recursively by character size."""
     headers_to_split_on = [
