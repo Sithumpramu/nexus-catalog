@@ -17,7 +17,10 @@ logger = logging.getLogger(__name__)
 
 
 def resolve_user_role(email: str) -> str:
-    """Return 'admin' if the email matches ADMIN_EMAIL in .env, otherwise 'customer'."""
+    """Return 'admin' if the email matches ADMIN_EMAIL in .env, otherwise 'customer'.
+
+    Only call this for an email whose ownership is proven (verified Google sign-in).
+    """
     admin_email = settings.ADMIN_EMAIL.strip().lower()
     if admin_email and email.strip().lower() == admin_email:
         return "admin"
@@ -33,11 +36,12 @@ def signup(user: UserCreate, db: Session = Depends(get_db)):
             detail="A user with this email already exists."
         )
 
-    # Hash the password and save to database with resolved role
+    # Hash the password and save to database.
+    # Password signup does not prove email ownership, so it never grants admin.
     new_user = User(
         email=user.email,
         hashed_password=hash_password(user.password),
-        role=resolve_user_role(user.email),
+        role="customer",
     )
     db.add(new_user)
     db.commit()
@@ -63,12 +67,6 @@ def login(login_data: UserLogin, db: Session = Depends(get_db)):
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
-
-    # Sync admin role if email matches ADMIN_EMAIL in .env
-    if resolve_user_role(user.email) == "admin" and user.role != "admin":
-        user.role = "admin"
-        db.commit()
-        db.refresh(user)
 
     # Mint access token with safe identifier and role claims
     access_token = create_access_token(
@@ -116,11 +114,14 @@ def google_auth(payload: GoogleAuthPayload, db: Session = Depends(get_db)):
     if user:
         # Case A: User already exists. Link Google ID or promote to admin if matching ADMIN_EMAIL
         updated = False
+        # Someone else may have registered the admin email with their own password,
+        # so drop that password before this account is first linked or promoted
+        if expected_role == "admin" and (not user.google_id or user.role != "admin"):
+            user.hashed_password = None
+            user.role = "admin"
+            updated = True
         if not user.google_id:
             user.google_id = google_sub
-            updated = True
-        if expected_role == "admin" and user.role != "admin":
-            user.role = "admin"
             updated = True
         if updated:
             db.commit()
