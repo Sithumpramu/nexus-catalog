@@ -4,16 +4,20 @@ from typing import List
 
 from app.db.session import get_db
 from app.models.product import Product
+from app.models.user import User
 from app.schemas.product import ProductCreate, ProductResponse
 from sqlalchemy.exc import SQLAlchemyError
-from app.api.auth import User
-from app.api.deps import get_current_user
+from app.api.deps import require_admin
 
 router = APIRouter(prefix="/products", tags=["Products"])
 
 
 @router.post("/", response_model=ProductResponse, status_code=status.HTTP_201_CREATED)
-def create_product(product_in: ProductCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user),):
+def create_product(
+    product_in: ProductCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
     db_product = Product(
         name=product_in.name,
         price=product_in.price,
@@ -54,7 +58,7 @@ def update_product(
     product_id: int,
     product_in: ProductCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_admin),
 ):
     product = db.query(Product).filter(Product.id == product_id).first()
     if not product:
@@ -73,7 +77,11 @@ def update_product(
 
 
 @router.delete("/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_product(product_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user),):
+def delete_product(
+    product_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
     product = db.query(Product).filter(Product.id == product_id).first()
     if not product:
         raise HTTPException(

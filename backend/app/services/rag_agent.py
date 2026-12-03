@@ -19,6 +19,21 @@ class RAGState(TypedDict):
     reply: str
 
 
+def extract_text_content(content) -> str:
+    """Normalize LangChain AIMessage.content (str or list of content blocks) into plain text."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for block in content:
+            if isinstance(block, str):
+                parts.append(block)
+            elif isinstance(block, dict) and block.get("type", "text") == "text" and "text" in block:
+                parts.append(str(block["text"]))
+        return "\n".join(parts).strip()
+    return str(content)
+
+
 def build_rag_graph(db: Session):
     """Build and compile a 2-node LangGraph workflow for grounded product Q&A."""
     api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
@@ -80,7 +95,7 @@ def build_rag_graph(db: Session):
         messages.append(HumanMessage(content=user_prompt))
 
         response = llm.invoke(messages)
-        return {"reply": response.content}
+        return {"reply": extract_text_content(response.content)}
 
     workflow = StateGraph(RAGState)
     workflow.add_node("retrieve", retrieve_node)

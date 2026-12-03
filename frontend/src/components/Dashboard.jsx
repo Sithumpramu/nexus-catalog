@@ -8,7 +8,7 @@ import {useNavigate} from "react-router-dom";
 import ChatWidget from "./ChatWidget";
 
 export default function Dashboard() {
-  const { token, isAuthenticated } = useAuth();
+  const { token, isAdmin } = useAuth();
   const navigate = useNavigate();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -33,16 +33,8 @@ export default function Dashboard() {
     loadProducts();
   }, []);
 
-const handleAddProductClick = () => {
-    if (!isAuthenticated) {
-      const proceed = window.confirm(
-        "You need to sign in to add new products. Would you like to go to the login page?"
-      );
-      if (proceed) {
-        navigate("/login");
-      }
-      return;
-    }
+  const handleAddProductClick = () => {
+    if (!isAdmin) return;
     navigate("/products/new");
   };
 
@@ -84,9 +76,11 @@ const handleDelete = async (id) => {
               <button onClick={loadProducts} style={styles.refreshBtn}>
                 Refresh
               </button>
-              <button onClick={handleAddProductClick} style={styles.addBtn}>
-                + Add Product
-              </button>
+              {isAdmin && (
+                <button onClick={handleAddProductClick} style={styles.addBtn}>
+                  + Add Product
+                </button>
+              )}
             </div>
           </div>
 
@@ -97,9 +91,11 @@ const handleDelete = async (id) => {
           ) : products.length === 0 ? (
             <div style={styles.emptyBox}>
               <p style={styles.emptyText}>No items found in catalog.</p>
-              <Link to="/products/new" style={styles.addBtn}>
-                Add Your First Product
-              </Link>
+              {isAdmin && (
+                <Link to="/products/new" style={styles.addBtn}>
+                  Add Your First Product
+                </Link>
+              )}
             </div>
           ) : (
             <table style={styles.table}>
@@ -109,7 +105,9 @@ const handleDelete = async (id) => {
                   <th style={styles.th}>Name</th>
                   <th style={styles.th}>Price</th>
                   <th style={styles.th}>Quantity</th>
-                  <th style={{ ...styles.th, textAlign: "center", paddingRight: "0px" }}>Actions</th>
+                  {isAdmin && (
+                    <th style={{ ...styles.th, textAlign: "center", paddingRight: "0px" }}>Actions</th>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -119,7 +117,7 @@ const handleDelete = async (id) => {
                     <td style={{ ...styles.td, fontWeight: "600" }}>{item.name}</td>
                     <td style={styles.td}>${Number(item.price).toFixed(2)}</td>
                     <td style={styles.td}>{item.quantity}</td>
-                    {isAuthenticated && (
+                    {isAdmin && (
                       <td style={{ ...styles.td, textAlign: "center" }}>
                         <button
                           onClick={() => setEditingProduct(item)}

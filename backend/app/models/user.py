@@ -7,3 +7,4 @@ class User(base):
     email = Column(String, unique=True, index=True, nullable=False)
     hashed_password = Column(String, nullable=True)
     google_id = Column(String, unique=True, nullable=True)
+    role = Column(String(20), nullable=False, default="customer", server_default="customer")

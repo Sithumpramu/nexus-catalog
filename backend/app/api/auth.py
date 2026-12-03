@@ -16,6 +16,14 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 logger = logging.getLogger(__name__)
 
 
+def resolve_user_role(email: str) -> str:
+    """Return 'admin' if the email matches ADMIN_EMAIL in .env, otherwise 'customer'."""
+    admin_email = settings.ADMIN_EMAIL.strip().lower()
+    if admin_email and email.strip().lower() == admin_email:
+        return "admin"
+    return "customer"
+
+
 @router.post("/signup", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def signup(user: UserCreate, db: Session = Depends(get_db)):
     existing_user = db.query(User).filter(User.email == user.email).first()
@@ -25,16 +33,16 @@ def signup(user: UserCreate, db: Session = Depends(get_db)):
             detail="A user with this email already exists."
         )
 
-    # Hash the password and save to database
+    # Hash the password and save to database with resolved role
     new_user = User(
         email=user.email,
-        hashed_password=hash_password(user.password)
+        hashed_password=hash_password(user.password),
+        role=resolve_user_role(user.email),
     )
     db.add(new_user)
     db.commit()
     db.refresh(new_user)
 
-   
     return new_user
 
 
@@ -48,21 +56,31 @@ def signup(user: UserCreate, db: Session = Depends(get_db)):
 def login(login_data: UserLogin, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == login_data.email).first()
 
-    #Check user existence and verify password hash
-    if not user or not verify_password(login_data.password, user.hashed_password):
+    # Check user existence and verify password hash (guarding Google-only users without a password)
+    if not user or not user.hashed_password or not verify_password(login_data.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    #Mint access token with safe identifier claims
+    # Sync admin role if email matches ADMIN_EMAIL in .env
+    if resolve_user_role(user.email) == "admin" and user.role != "admin":
+        user.role = "admin"
+        db.commit()
+        db.refresh(user)
+
+    # Mint access token with safe identifier and role claims
     access_token = create_access_token(
-        data={"sub": user.email, "user_id": user.id}
+        data={"sub": user.email, "user_id": user.id, "role": user.role}
     )
 
-
-    return {"access_token": access_token, "token_type": "bearer", "email": user.email,}
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "email": user.email,
+        "role": user.role,
+    }
 
 
 @router.post("/google", response_model=Token)
@@ -90,14 +108,21 @@ def google_auth(payload: GoogleAuthPayload, db: Session = Depends(get_db)):
 
     email = id_info.get("email")
     google_sub = id_info.get("sub") # Unique, unchanging Google identifier
+    expected_role = resolve_user_role(email)
 
     # 2. Check if a user exists with this email
     user = db.query(User).filter(User.email == email).first()
 
     if user:
-        # Case A: User already exists. Link Google ID if not yet recorded
+        # Case A: User already exists. Link Google ID or promote to admin if matching ADMIN_EMAIL
+        updated = False
         if not user.google_id:
             user.google_id = google_sub
+            updated = True
+        if expected_role == "admin" and user.role != "admin":
+            user.role = "admin"
+            updated = True
+        if updated:
             db.commit()
             db.refresh(user)
     else:
@@ -105,7 +130,8 @@ def google_auth(payload: GoogleAuthPayload, db: Session = Depends(get_db)):
         user = User(
             email=email,
             google_id=google_sub,
-            hashed_password=None 
+            hashed_password=None,
+            role=expected_role,
         )
         db.add(user)
         db.commit()
@@ -113,7 +139,12 @@ def google_auth(payload: GoogleAuthPayload, db: Session = Depends(get_db)):
 
     # 3. Issue internal JWT
     access_token = create_access_token(
-        data={"sub": user.email, "user_id": user.id}
+        data={"sub": user.email, "user_id": user.id, "role": user.role}
     )
 
-    return {"access_token": access_token, "token_type": "bearer", "email": user.email,}
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "email": user.email,
+        "role": user.role,
+    }

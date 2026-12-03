@@ -2,7 +2,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 export default function Navbar() {
-  const { email, logout, isAuthenticated } = useAuth();
+  const { email, role, logout, isAuthenticated, isAdmin } = useAuth();
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -19,7 +19,7 @@ export default function Navbar() {
           <Link to="/dashboard" style={styles.link}>
             Inventory
           </Link>
-          {isAuthenticated && (
+          {isAdmin && (
             <Link to="/products/new" style={styles.link}>
               + Add Product
             </Link>
@@ -30,6 +30,9 @@ export default function Navbar() {
       <div style={styles.rightSection}>
         {isAuthenticated ? (
           <>
+            <span style={isAdmin ? styles.adminBadge : styles.customerBadge}>
+              {isAdmin ? "Admin" : role || "Customer"}
+            </span>
             <span style={styles.userLabel}>{email}</span>
             <button onClick={handleLogout} style={styles.logoutBtn}>
               Sign Out
@@ -86,6 +89,25 @@ const styles = {
     fontSize: "13px",
     color: "#6b7280",
     fontWeight: "500",
+  },
+  adminBadge: {
+    fontSize: "11px",
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: "0.04em",
+    padding: "3px 8px",
+    borderRadius: "999px",
+    backgroundColor: "#dbeafe",
+    color: "#1d4ed8",
+  },
+  customerBadge: {
+    fontSize: "11px",
+    fontWeight: "600",
+    textTransform: "capitalize",
+    padding: "3px 8px",
+    borderRadius: "999px",
+    backgroundColor: "#f3f4f6",
+    color: "#4b5563",
   },
   logoutBtn: {
     padding: "6px 14px",

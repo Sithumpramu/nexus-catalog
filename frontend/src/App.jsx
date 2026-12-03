@@ -27,11 +27,11 @@ export default function App() {
           {/* Auth route */}
             <Route path="/login" element={<AuthRoute />} />
             
-          {/* Proctected */}
+          {/* Protected (Admin Only) */}
             <Route
             path="/products/new"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requireAdmin>
                 <AddProduct />
               </ProtectedRoute>
             }
