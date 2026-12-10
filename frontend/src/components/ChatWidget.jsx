@@ -1,6 +1,7 @@
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { apiSendChatMessage } from "../api/client";
+import SpecSheetModal from "./SpecSheetModal";
 
 const MIN_SOURCE_SCORE = 0.45;
 const MAX_SOURCES = 3;
@@ -28,6 +29,7 @@ export default function ChatWidget() {
   ]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [activeSpecProduct, setActiveSpecProduct] = useState(null);
 
   const handleSend = async (e) => {
     e.preventDefault();
@@ -105,9 +107,16 @@ export default function ChatWidget() {
                 <span style={styles.sourcesLabel}>Sources</span>
                 <div style={styles.sourceList}>
                   {msg.sources.map((src) => (
-                    <div
+                    <button
+                      type="button"
                       key={`${src.product_id}-${src.section_header || "general"}`}
-                      title={`${src.product_name}${src.section_header ? ` · ${src.section_header}` : ""}`}
+                      title={`View specs: ${src.product_name}${src.section_header ? ` · ${src.section_header}` : ""}`}
+                      onClick={() =>
+                        setActiveSpecProduct({
+                          id: src.product_id,
+                          name: src.product_name,
+                        })
+                      }
                       style={styles.sourceChip}
                     >
                       <span style={styles.sourceText}>
@@ -119,7 +128,7 @@ export default function ChatWidget() {
                       <span style={styles.sourceScore}>
                         {Math.round(src.hybrid_score * 100)}%
                       </span>
-                    </div>
+                    </button>
                   ))}
                 </div>
               </div>
@@ -142,6 +151,13 @@ export default function ChatWidget() {
           Send
         </button>
       </form>
+      {activeSpecProduct && (
+        <SpecSheetModal
+          productId={activeSpecProduct.id}
+          productName={activeSpecProduct.name}
+          onClose={() => setActiveSpecProduct(null)}
+        />
+      )}
     </div>
   );
 }
@@ -251,12 +267,15 @@ const styles = {
     justifyContent: "space-between",
     alignItems: "center",
     gap: "8px",
+    width: "100%",
+    textAlign: "left",
     padding: "5px 8px",
     backgroundColor: "#f9fafb",
     border: "1px solid #e5e7eb",
     borderRadius: "8px",
     fontSize: "12px",
     color: "#374151",
+    cursor: "pointer",
   },
   sourceText: {
     minWidth: 0,

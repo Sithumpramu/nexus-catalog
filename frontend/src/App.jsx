@@ -4,6 +4,7 @@ import { GoogleOAuthProvider } from "@react-oauth/google";
 import Form from "./components/AuthForm";
 import Dashboard from "./components/Dashboard";
 import AddProduct from "./components/AddProduct";
+import ProductSpecsEditor from "./components/ProductSpecsEditor";
 import ProtectedRoute from "./components/ProtectedRoute";
 
 const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
@@ -33,6 +34,14 @@ export default function App() {
             element={
               <ProtectedRoute requireAdmin>
                 <AddProduct />
+              </ProtectedRoute>
+            }
+          />
+            <Route
+            path="/admin/products/:productId/specs"
+            element={
+              <ProtectedRoute requireAdmin>
+                <ProductSpecsEditor />
               </ProtectedRoute>
             }
           />

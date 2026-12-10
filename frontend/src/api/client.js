@@ -132,3 +132,62 @@ export async function apiSendChatMessage(message, history) {
 
   return response.json();
 }
+
+// Public: Fetch a single product by ID
+export async function apiGetProduct(productId) {
+  const response = await fetch(`${BASE_URL}/products/${productId}`);
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.detail || "Failed to load product");
+  }
+  return await response.json();
+}
+
+// Public: Fetch a product's Markdown specification sheet (returns null on 404)
+export async function apiGetProductDocument(productId) {
+  const response = await fetch(`${BASE_URL}/products/${productId}/document`);
+  if (response.status === 404) {
+    return null;
+  }
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.detail || "Failed to load specification document");
+  }
+  return await response.json();
+}
+
+// Admin: Create initial specification sheet and trigger RAG chunking/embedding
+export async function apiCreateProductDocument(productId, docData, token) {
+  const response = await fetch(`${BASE_URL}/products/${productId}/document`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(docData),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.detail || "Failed to create specification document");
+  }
+  return await response.json();
+}
+
+// Admin: Update existing specification sheet and regenerate RAG embeddings
+export async function apiUpdateProductDocument(productId, docData, token) {
+  const response = await fetch(`${BASE_URL}/products/${productId}/document`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(docData),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.detail || "Failed to update specification document");
+  }
+  return await response.json();
+}

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { apiGetProducts, apiDeleteProduct} from "../api/client";
 import Navbar from "./Navbar";
 import EditProduct from "./EditProductModel";
+import SpecSheetModal from "./SpecSheetModal";
 import {useAuth} from "../context/AuthContext";
 import {useNavigate} from "react-router-dom";
 import ChatWidget from "./ChatWidget";
@@ -15,6 +16,7 @@ export default function Dashboard() {
   const [error, setError] = useState("");
   const [deletingId, setDeletingId] = useState(null);
   const [editingProduct, setEditingProduct] = useState(null);
+  const [viewingSpecProduct, setViewingSpecProduct] = useState(null);
 
   const loadProducts = async () => {
     try {
@@ -114,11 +116,26 @@ const handleDelete = async (id) => {
                 {products.map((item) => (
                   <tr key={item.id} style={styles.tr}>
                     <td style={styles.td}>#{item.id}</td>
-                    <td style={{ ...styles.td, fontWeight: "600" }}>{item.name}</td>
+                    <td style={{ ...styles.td, fontWeight: "600" }}>
+                      <button
+                        type="button"
+                        onClick={() => setViewingSpecProduct(item)}
+                        style={styles.productNameBtn}
+                        title="Click to view technical specifications"
+                      >
+                        {item.name}
+                      </button>
+                    </td>
                     <td style={styles.td}>${Number(item.price).toFixed(2)}</td>
                     <td style={styles.td}>{item.quantity}</td>
                     {isAdmin && (
                       <td style={{ ...styles.td, textAlign: "center" }}>
+                        <button
+                          onClick={() => navigate(`/admin/products/${item.id}/specs`)}
+                          style={styles.specsBtn}
+                        >
+                          Specs
+                        </button>
                         <button
                           onClick={() => setEditingProduct(item)}
                           style={styles.editBtn}
@@ -148,6 +165,13 @@ const handleDelete = async (id) => {
           token={token}
           onClose={() => setEditingProduct(null)}
           onUpdated={handleProductUpdated}
+        />
+      )}
+      {viewingSpecProduct && (
+        <SpecSheetModal
+          productId={viewingSpecProduct.id}
+          productName={viewingSpecProduct.name}
+          onClose={() => setViewingSpecProduct(null)}
         />
       )}
       <ChatWidget></ChatWidget>
@@ -241,6 +265,29 @@ const styles = {
   td: {
     padding: "14px",
     fontSize: "14px",
+  },
+  productNameBtn: {
+    background: "none",
+    border: "none",
+    padding: 0,
+    font: "inherit",
+    fontWeight: "600",
+    color: "#1d4ed8",
+    cursor: "pointer",
+    textDecoration: "underline",
+    textUnderlineOffset: "3px",
+    textAlign: "left",
+  },
+  specsBtn: {
+    padding: "6px 12px",
+    backgroundColor: "#f0fdf4",
+    color: "#15803d",
+    border: "1px solid #bbf7d0",
+    borderRadius: "4px",
+    fontSize: "12px",
+    fontWeight: "600",
+    cursor: "pointer",
+    marginRight: "8px",
   },
   deleteBtn: {
     padding: "6px 12px",
