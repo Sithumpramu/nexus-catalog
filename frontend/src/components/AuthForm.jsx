@@ -26,7 +26,7 @@ export default function Form() {
         const data = await apilogin(email, password);
         setstatusMsg({ text: "Login successful!", isError: false });
         login(data.access_token, data.email || email, data.role);
-        navigate("/dashboard");
+        navigate(data.role === "admin" ? "/admin" : "/");
       } else {
         await apiSignup(email, password);
         setstatusMsg({ text: "Signup successful! Please login", isError: false });
@@ -48,7 +48,7 @@ export default function Form() {
     try {
       const data = await apiGoogleAuth(credentialResponse.credential);//credentialResponse.credential contains the Google ID token
       login(data.access_token, data.email, data.role);
-      navigate("/dashboard");
+      navigate(data.role === "admin" ? "/admin" : "/");
     } catch (err) {
       setError(err.message || "Failed to authenticate with Google");
     } finally {

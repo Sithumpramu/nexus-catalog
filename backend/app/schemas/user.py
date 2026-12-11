@@ -39,3 +39,6 @@ class TokenData(BaseModel):
 
 class GoogleAuthPayload(BaseModel):
     credential: str
+
+class UserRoleUpdate(BaseModel):
+    role: UserRole

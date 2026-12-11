@@ -149,7 +149,7 @@ export default function ProductSpecsEditor() {
             </div>
             <button
               type="button"
-              onClick={() => navigate("/dashboard")}
+              onClick={() => navigate("/admin")}
               style={styles.backBtn}
             >
               ← Back to Inventory

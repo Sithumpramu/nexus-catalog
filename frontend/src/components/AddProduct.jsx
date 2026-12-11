@@ -29,7 +29,7 @@ export default function AddProduct() {
         token
       );
 
-      navigate("/dashboard");
+      navigate("/admin");
     } catch (err) {
       setError(err.message || "Failed to create product");
     } finally {
@@ -45,7 +45,7 @@ export default function AddProduct() {
         <div style={styles.card}>
           <div style={styles.header}>
             <h2 style={styles.title}>Create New Catalog Item</h2>
-            <Link to="/dashboard" style={styles.cancelLink}>
+            <Link to="/admin" style={styles.cancelLink}>
               ← Back to Inventory
             </Link>
           </div>
@@ -95,7 +95,7 @@ export default function AddProduct() {
             <div style={styles.buttonRow}>
               <button
                 type="button"
-                onClick={() => navigate("/dashboard")}
+                onClick={() => navigate("/admin")}
                 style={styles.cancelBtn}
               >
                 Cancel

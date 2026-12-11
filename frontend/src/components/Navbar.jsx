@@ -7,22 +7,28 @@ export default function Navbar() {
 
   const handleLogout = () => {
     logout();
+    navigate("/");
   };
 
   return (
     <header style={styles.nav}>
       <div style={styles.leftSection}>
-        <Link to="/dashboard" style={styles.brandLink}>
+        <Link to="/" style={styles.brandLink}>
           Nexus Catalog
         </Link>
         <nav style={styles.navLinks}>
-          <Link to="/dashboard" style={styles.link}>
-            Inventory
+          <Link to="/" style={styles.link}>
+            Catalog
           </Link>
           {isAdmin && (
-            <Link to="/products/new" style={styles.link}>
-              + Add Product
-            </Link>
+            <>
+              <Link to="/admin" style={styles.link}>
+                Admin
+              </Link>
+              <Link to="/products/new" style={styles.link}>
+                + Add Product
+              </Link>
+            </>
           )}
         </nav>
       </div>
