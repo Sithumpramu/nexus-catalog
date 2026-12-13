@@ -9,7 +9,7 @@ A full-stack product catalog, inventory management platform, and grounded AI pro
 - **Frontend (Storefront & Admin):** *(Deploying on Render — link coming soon)*
 - **Backend API Docs (Swagger):** *(Deploying on Render — link coming soon)*
 
-> *Note: Hosted on free tiers (Render + Supabase), so the first API request after inactivity may take ~30–50 seconds while the backend wakes up.*
+> *Note: Hosted on free tiers (Render + Supabase), so the first API request after inactivity may take about a minute while the backend wakes up.*
 
 ---
 
@@ -85,6 +85,9 @@ nexus-catalog/
 ## Local Setup
 
 ### 1. Backend (FastAPI + PostgreSQL)
+
+Requires Python 3.12 and PostgreSQL with the [pgvector](https://github.com/pgvector/pgvector) extension installed (see its README for installation steps). Create an empty database and use it in `DATABASE_URL`.
+
 ```bash
 cd backend
 python -m venv .venv
@@ -94,6 +97,8 @@ cp .env.example .env   # Fill in DATABASE_URL, SECRET_KEY, GEMINI_API_KEY, GOOGL
 uvicorn app.main:app --reload
 ```
 Tables (`users`, `products`, `product_documents`, `document_chunks`) and the `pgvector` extension are initialized automatically on startup.
+
+**Admin access:** set `ADMIN_EMAIL` in `backend/.env`, then use **Sign in with Google** with that address. Email and password signup always creates a customer, because it does not verify who owns the email. Existing admins can promote other users from **Manage Users**.
 
 ### 2. Frontend (React + Vite)
 ```bash
