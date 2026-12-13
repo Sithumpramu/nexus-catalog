@@ -4,6 +4,7 @@ import { apiGetProducts, apiDeleteProduct} from "../api/client";
 import Navbar from "./Navbar";
 import EditProduct from "./EditProductModel";
 import SpecSheetModal from "./SpecSheetModal";
+import UserManagement from "./UserManagement";
 import {useAuth} from "../context/AuthContext";
 import {useNavigate} from "react-router-dom";
 import ChatWidget from "./ChatWidget";
@@ -17,6 +18,7 @@ export default function Dashboard() {
   const [deletingId, setDeletingId] = useState(null);
   const [editingProduct, setEditingProduct] = useState(null);
   const [viewingSpecProduct, setViewingSpecProduct] = useState(null);
+  const [activeTab, setActiveTab] = useState("inventory");
 
   const loadProducts = async () => {
     try {
@@ -69,6 +71,26 @@ const handleDelete = async (id) => {
       <Navbar />
 
       <main style={styles.mainContent}>
+        <div style={styles.tabBar}>
+          <button
+            type="button"
+            onClick={() => setActiveTab("inventory")}
+            style={activeTab === "inventory" ? styles.activeTabBtn : styles.tabBtn}
+          >
+            Inventory
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("users")}
+            style={activeTab === "users" ? styles.activeTabBtn : styles.tabBtn}
+          >
+            Manage Users
+          </button>
+        </div>
+
+        {activeTab === "users" ? (
+          <UserManagement />
+        ) : (
         <section style={styles.card}>
           <div style={styles.headerRow}>
             <div>
@@ -157,6 +179,7 @@ const handleDelete = async (id) => {
             </table>
           )}
         </section>
+        )}
       </main>
 
       {editingProduct && (
@@ -190,6 +213,31 @@ const styles = {
     maxWidth: "1000px",
     margin: "32px auto",
     padding: "0 20px",
+  },
+  tabBar: {
+    display: "flex",
+    gap: "8px",
+    marginBottom: "16px",
+  },
+  tabBtn: {
+    padding: "8px 16px",
+    backgroundColor: "#ffffff",
+    color: "#4b5563",
+    border: "1px solid #d1d5db",
+    borderRadius: "8px",
+    fontSize: "13px",
+    fontWeight: "600",
+    cursor: "pointer",
+  },
+  activeTabBtn: {
+    padding: "8px 16px",
+    backgroundColor: "#2563eb",
+    color: "#ffffff",
+    border: "1px solid #2563eb",
+    borderRadius: "8px",
+    fontSize: "13px",
+    fontWeight: "600",
+    cursor: "pointer",
   },
   card: {
     backgroundColor: "#ffffff",

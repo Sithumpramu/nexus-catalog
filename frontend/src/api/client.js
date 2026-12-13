@@ -191,3 +191,36 @@ export async function apiUpdateProductDocument(productId, docData, token) {
   }
   return await response.json();
 }
+
+// Admin: List all registered users
+export async function apiGetUsers(token) {
+  const response = await fetch(`${BASE_URL}/users/`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.detail || "Failed to load users");
+  }
+  return await response.json();
+}
+
+// Admin: Promote or demote a user's role ("admin" | "customer")
+export async function apiUpdateUserRole(userId, role, token) {
+  const response = await fetch(`${BASE_URL}/users/${userId}/role`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ role }),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.detail || "Failed to update user role");
+  }
+  return await response.json();
+}
