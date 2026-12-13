@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     GOOGLE_CLIENT_ID: str
     GEMINI_API_KEY: str
     ADMIN_EMAIL: str = ""
+    FRONTEND_URL: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

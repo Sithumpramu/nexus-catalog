@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from sqlalchemy import text
+from app.core.config import settings
 from app.db.session import engine, base
 
 from app.api.auth import router as auth_router
@@ -7,7 +8,7 @@ from app.api.products import router as product_router
 from app.api.chat import router as chat_router
 from app.api.users import router as user_router
 from fastapi.middleware.cors import CORSMiddleware
-from app.models import product, product_document  # Import models to ensure they are registered with SQLAlchemy
+from app.models import product, product_document, user  # Import models to ensure they are registered with SQLAlchemy
 
 # Enable pgvector before creating tables that use the VECTOR type
 with engine.begin() as connection:
@@ -20,10 +21,16 @@ app = FastAPI(title="Nexus Catalog")
 
 # Configure CORS origins
 origins = [
-    "http://localhost:5173",  
+    "http://localhost:5173",
     "http://127.0.0.1:5173",
-
 ]
+if settings.FRONTEND_URL:
+    extra_origins = [
+        url.strip().rstrip("/")
+        for url in settings.FRONTEND_URL.split(",")
+        if url.strip()
+    ]
+    origins.extend(extra_origins)
 
 app.add_middleware(
     CORSMiddleware,

@@ -1,16 +1,42 @@
-# Nexus Catalog: AI Powered Inventory and Product Assistant
+# Nexus Catalog — AI-Powered Product Catalog & Hybrid RAG Assistant
 
-A full stack inventory management and product catalog web application built with **FastAPI**, **React (Vite)**, and **PostgreSQL (`pgvector`)**. The platform pairs a public product catalog and authenticated inventory management with an AI assistant powered by **Google Gemini**, **LangChain**, and **LangGraph**.
+A full-stack product catalog, inventory management platform, and grounded AI product assistant built with **FastAPI**, **React (Vite)**, **PostgreSQL (`pgvector` + `TSVECTOR`)**, **LangGraph**, and **Google Gemini**.
+
+---
+
+## Live Demo
+
+- **Frontend (Storefront & Admin):** *(Deploying on Render — link coming soon)*
+- **Backend API Docs (Swagger):** *(Deploying on Render — link coming soon)*
+
+> *Note: Hosted on free tiers (Render + Supabase), so the first API request after inactivity may take ~30–50 seconds while the backend wakes up.*
 
 ---
 
 ## Key Features
 
-* **Public Catalog and Inventory Management:** Browse available products on the public dashboard (`/`), view detailed product specification sheets, and manage inventory items when authenticated.
-* **JWT Authentication:** Secures protected inventory routes using JWT bearer tokens issued by FastAPI and persisted in browser `localStorage`.
-* **Multi Turn AI Chat Assistant:** Floating interactive chat widget (`ChatWidget`) connected to a FastAPI conversational endpoint (`POST /chat/`).
-* **Hybrid RAG Pipeline (In Progress):** Stores product specification sheets in PostgreSQL (`product_documents`), slices content via LangChain text splitters, generates 768 dimension embeddings with Gemini (`gemini-embedding-001`), and indexes vectors with `pgvector` alongside PostgreSQL full text search (`tsvector`).
-* **Agentic Tool Integration (Planned):** Upcoming Model Context Protocol (MCP) tools orchestrated by LangGraph for live stock and pricing queries.
+- **Public Storefront (`/`):** Responsive product card grid with live search, stock status badges, and clickable **View Specs** modals rendering full Markdown technical specification sheets.
+- **Hybrid RAG AI Assistant (`POST /chat/`):** Floating multi-turn chat widget (`ChatWidget`) powered by a 2-node **LangGraph** workflow (`retrieve_node` → `generate_node`) and **Gemini 2.5 Flash**. Combines **70% `pgvector` cosine similarity** (`gemini-embedding-001`, 768 dims, HNSW index) with **30% PostgreSQL full-text search** (`TSVECTOR`, GIN index) and renders clickable **source citation chips** that open the exact product's spec sheet modal.
+- **Live Admin Spec Sheet Editor (`/admin/products/:productId/specs`):** Admins can create or update product Markdown specification sheets directly from the UI (`GET`/`POST`/`PUT /products/{product_id}/document`), immediately triggering two-stage chunking (`MarkdownHeaderTextSplitter` + `RecursiveCharacterTextSplitter`) and `pgvector` embedding regeneration.
+- **Role-Based Access Control (RBAC) & Auth:** Supports both Email/Password and **Google OAuth 2.0** authentication with JWT bearer tokens (`admin` vs. `customer` roles). Write endpoints are locked down with a FastAPI `require_admin` dependency that verifies roles directly against PostgreSQL.
+- **Admin Dashboard (`/admin`):** Protected inventory CRUD table plus a **Manage Users** tab (`GET /users/`, `PATCH /users/{user_id}/role`) allowing admins to promote or revoke admin privileges from the UI with a self-demotion safeguard.
+
+---
+
+## Hybrid RAG Architecture
+
+```text
+INGESTION (Admin Spec Editor or seed_document.py)
+Markdown Specs ──> Two-Stage Chunking (Headers + 600-char overlap)
+               ──> Gemini Embedding (gemini-embedding-001, 768d)
+               ──> PostgreSQL: product_documents + document_chunks (HNSW + GIN)
+
+LIVE CHAT (Every User Message)
+ChatWidget.jsx ──> POST /chat/ ──> LangGraph (rag_agent.py)
+                                     ├── 1. retrieve_node: embed query -> 70% vector + 30% keyword SQL (Top 5)
+                                     └── 2. generate_node: strict-grounded prompt + last 6 turns -> Gemini 2.5 Flash
+               <── JSON { reply, sources[] } (clickable citation chips)
+```
 
 ---
 
@@ -18,11 +44,11 @@ A full stack inventory management and product catalog web application built with
 
 | Layer | Technologies |
 | :--- | :--- |
-| **Frontend** | React, Vite, JavaScript, CSS, Fetch API |
-| **Backend** | Python, FastAPI, SQLAlchemy, Pydantic |
-| **Database** | PostgreSQL, `pgvector`, PostgreSQL Full Text Search (`tsvector`) |
-| **AI and Orchestration** | Google GenAI SDK (`gemini-2.5-flash`), LangChain, LangGraph, `gemini-embedding-001` |
-| **Authentication** | JWT Bearer Tokens (`localStorage`) |
+| **Frontend** | React, Vite, React Router, `react-markdown`, `@react-oauth/google`, Fetch API |
+| **Backend** | Python 3.12, FastAPI, SQLAlchemy, Pydantic v2, `python-jose` (JWT), `passlib` (bcrypt) |
+| **Database & Search** | PostgreSQL, `pgvector` (HNSW cosine index), PostgreSQL Full-Text Search (`TSVECTOR` + GIN) |
+| **AI & Orchestration** | Google Gemini (`gemini-2.5-flash`, `gemini-embedding-001`), LangChain, LangGraph |
+| **Deployment** | Supabase (PostgreSQL + `pgvector`), Render (FastAPI Web Service & Static Site) |
 
 ---
 
@@ -30,21 +56,54 @@ A full stack inventory management and product catalog web application built with
 
 ```text
 nexus-catalog/
-├── backend/                  # FastAPI application, SQLAlchemy models, AI & RAG services
+├── backend/
 │   ├── app/
-│   │   ├── api/              # Route handlers (auth, products, chat)
-│   │   ├── core/             # Configuration and security utilities
-│   │   ├── db/               # Database session and base setup
-│   │   ├── models/           # SQLAlchemy ORM models (products, documents, chunks)
-│   │   ├── schemas/          # Pydantic request and response schemas
-│   │   └── services/         # AI chat and LangChain RAG ingestion services
+│   │   ├── api/              # FastAPI routers (auth, products, chat, users) & RBAC deps
+│   │   ├── core/             # Pydantic Settings (.env) & JWT/bcrypt security helpers
+│   │   ├── db/               # SQLAlchemy engine & session setup
+│   │   ├── models/           # ORM models (User, Product, ProductDocument, DocumentChunk)
+│   │   ├── schemas/          # Pydantic request/response schemas
+│   │   ├── services/         # RAG ingestion, hybrid retrieval, and LangGraph agent
+│   │   └── main.py           # App entry point, pgvector setup, dynamic CORS, router wiring
+│   ├── seed_document.py      # Optional CLI script to seed initial Markdown specs & embeddings
+│   ├── .env.example
 │   └── requirements.txt
-├── frontend/                 # React + Vite single page application
+├── frontend/
 │   ├── src/
-│   │   ├── api/              # Fetch API request helpers and auth headers
-│   │   ├── components/       # UI views & widgets (Dashboard, AuthForm, ChatWidget, Product modals)
-│   │   ├── context/          # Authentication state context
-│   │   └── App.jsx           # Application routing
+│   │   ├── api/              # Fetch API client helpers
+│   │   ├── components/       # Storefront, Dashboard, UserManagement, SpecSheetModal,
+│   │   │                     # ProductSpecsEditor, ChatWidget, AuthForm, Navbar, ProtectedRoute
+│   │   ├── context/          # AuthContext (JWT + role + isAdmin state)
+│   │   └── App.jsx           # Public & admin-protected routes
+│   ├── .env.example
 │   └── package.json
 └── README.md
 ```
+
+---
+
+## Local Setup
+
+### 1. Backend (FastAPI + PostgreSQL)
+```bash
+cd backend
+python -m venv .venv
+# Windows: .venv\Scripts\activate  |  macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env   # Fill in DATABASE_URL, SECRET_KEY, GEMINI_API_KEY, GOOGLE_CLIENT_ID, ADMIN_EMAIL
+uvicorn app.main:app --reload
+```
+Tables (`users`, `products`, `product_documents`, `document_chunks`) and the `pgvector` extension are initialized automatically on startup.
+
+### 2. Frontend (React + Vite)
+```bash
+cd frontend
+npm install
+cp .env.example .env   # Fill in VITE_API_URL and VITE_GOOGLE_CLIENT_ID
+npm run dev
+```
+
+---
+
+## Roadmap
+- **Model Context Protocol (MCP) Integration:** Expose live inventory stock and pricing tools to the LangGraph agent via MCP.
