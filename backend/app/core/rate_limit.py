@@ -48,8 +48,8 @@ def enforce_chat_limits(request: Request) -> None:
         while _accepted and now - _accepted[0][0] >= DAY:
             _accepted.popleft()
 
-        mine = [sent for sent, who in _accepted if who == visitor]
-        last_minute = [sent for sent in mine if now - sent < MINUTE]
+        mine = [sent for sent, who in _accepted if who == visitor] #collect all timestamps for a visitor
+        last_minute = [sent for sent in mine if now - sent < MINUTE] #filters mine down to only timestamps sent less than 60 seconds ago.
 
         if len(last_minute) >= settings.CHAT_LIMIT_PER_MINUTE:
             _reject("Too many messages. Please wait a minute.", last_minute[0] + MINUTE - now)
