@@ -43,11 +43,12 @@ export default function ChatWidget() {
     setLoading(true);
 
     try {
-      // Pass existing history (excluding the initial greeting if desired, or all prior turns)
+      // Skip the greeting and send the last 6 turns, which is all the agent uses.
       // Send only role and content; sources are for display
       const historyToSend = messages
         .slice(1)
-        .map(({ role, content }) => ({ role, content }));
+        .slice(-6)
+        .map(({ role, content }) => ({ role, content: content.slice(0, 8000) }));
       const data = await apiSendChatMessage(trimmed, historyToSend);
 
       setMessages((prev) => [
