@@ -27,7 +27,7 @@ A full-stack product catalog, inventory management platform, and grounded AI pro
 
 ```text
 INGESTION (Admin Spec Editor or seed_document.py)
-Markdown Specs ──> Two-Stage Chunking (Headers + 600-char overlap)
+Markdown Specs ──> Two-Stage Chunking (Headers + 600-char chunks, 80 overlap)
                ──> Gemini Embedding (gemini-embedding-001, 768d)
                ──> PostgreSQL: product_documents + document_chunks (HNSW + GIN)
 
@@ -59,20 +59,21 @@ nexus-catalog/
 ├── backend/
 │   ├── app/
 │   │   ├── api/              # FastAPI routers (auth, products, chat, users) & RBAC deps
-│   │   ├── core/             # Pydantic Settings (.env) & JWT/bcrypt security helpers
+│   │   ├── core/             # Pydantic Settings (.env), JWT/bcrypt helpers & chat rate limiter
 │   │   ├── db/               # SQLAlchemy engine & session setup
 │   │   ├── models/           # ORM models (User, Product, ProductDocument, DocumentChunk)
 │   │   ├── schemas/          # Pydantic request/response schemas
 │   │   ├── services/         # RAG ingestion, hybrid retrieval, and LangGraph agent
 │   │   └── main.py           # App entry point, pgvector setup, dynamic CORS, router wiring
-│   ├── seed_document.py      # Optional CLI script to seed initial Markdown specs & embeddings
+│   ├── seed_document.py      # Optional script that adds sample spec sheets to matching products
 │   ├── .env.example
 │   └── requirements.txt
 ├── frontend/
 │   ├── src/
 │   │   ├── api/              # Fetch API client helpers
-│   │   ├── components/       # Storefront, Dashboard, UserManagement, SpecSheetModal,
-│   │   │                     # ProductSpecsEditor, ChatWidget, AuthForm, Navbar, ProtectedRoute
+│   │   ├── components/       # Storefront, Dashboard, AddProduct, EditProductModel, UserManagement,
+│   │   │                     # SpecSheetModal, ProductSpecsEditor, ChatWidget, AuthForm, Navbar,
+│   │   │                     # ProtectedRoute
 │   │   ├── context/          # AuthContext (JWT + role + isAdmin state)
 │   │   └── App.jsx           # Public & admin-protected routes
 │   ├── .env.example
@@ -97,6 +98,10 @@ cp .env.example .env   # Fill in DATABASE_URL, SECRET_KEY, GEMINI_API_KEY, GOOGL
 uvicorn app.main:app --reload
 ```
 Tables (`users`, `products`, `product_documents`, `document_chunks`) and the `pgvector` extension are initialized automatically on startup.
+
+**Chat limits (optional):** `/chat/` is public, so it is rate limited. Defaults are 10 messages a minute and 30 a day per visitor, and 200 a day in total. Change them with `CHAT_LIMIT_PER_MINUTE`, `CHAT_LIMIT_PER_DAY` and `CHAT_LIMIT_TOTAL_PER_DAY`. Behind a proxy such as Render, set `CLIENT_IP_HEADER` to the header that carries the visitor's IP (for example `CF-Connecting-IP`); locally leave it empty. Counts are kept in memory, so they reset when the backend restarts.
+
+**Sample spec sheets (optional):** after adding products named Wired Keyboard, Wireless Mechanical Keyboard, Ergonomic Wireless Mouse, Full HD Webcam, 24 Inch QHD Gaming Monitor, Active Noise Canceling Headphones or USB Condenser Microphone, run `python seed_document.py` from `backend/` (with the virtual environment active). Spec sheets can also be written in the admin editor.
 
 **Admin access:** set `ADMIN_EMAIL` in `backend/.env`, then use **Sign in with Google** with that address. Email and password signup always creates a customer, because it does not verify who owns the email. Existing admins can promote other users from **Manage Users**.
 
