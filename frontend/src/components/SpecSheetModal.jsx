@@ -61,8 +61,7 @@ export default function SpecSheetModal({ productId, productName, onClose }) {
             </h3>
             {doc && (
               <span style={styles.meta}>
-                {doc.chunk_count} indexed {doc.chunk_count === 1 ? "chunk" : "chunks"}
-                {doc.updated_at ? ` · Updated ${new Date(doc.updated_at).toLocaleDateString()}` : ""}
+                {doc.updated_at ? `Updated ${new Date(doc.updated_at).toLocaleDateString()}` : ""}
               </span>
             )}
           </div>

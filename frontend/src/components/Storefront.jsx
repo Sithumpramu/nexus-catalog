@@ -86,9 +86,9 @@ export default function Storefront() {
                 <article key={item.id} style={styles.card}>
                   <div style={styles.cardTop}>
                     <span style={inStock ? styles.inStockBadge : styles.outOfStockBadge}>
-                      {inStock ? `${item.quantity} in stock` : "Out of stock"}
+                      {inStock ? `in stock` : "Out of stock"}
                     </span>
-                    <span style={styles.idTag}>#{item.id}</span>
+                    
                   </div>
 
                   <h2 style={styles.productTitle}>{item.name}</h2>
