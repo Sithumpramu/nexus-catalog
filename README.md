@@ -8,6 +8,7 @@ A full-stack product catalog, inventory management platform, and grounded AI pro
 
 - **Frontend (Storefront & Admin):** https://nexus-catalog-frontend.onrender.com
 - **Backend API Docs (Swagger):** https://nexus-catalog-9zyj.onrender.com/docs
+- **Demo Video (storefront, admin panel and AI chat):** https://drive.google.com/file/d/1LGn8n7tKqk5r-SisKt8gMIPTgF6QsWa9/view?usp=sharing
 
 > *Note: Hosted on free tiers (Render + Supabase), so the first API request after inactivity may take about a minute while the backend wakes up.*
 
