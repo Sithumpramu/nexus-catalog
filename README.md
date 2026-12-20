@@ -16,7 +16,9 @@ A full-stack product catalog, inventory management platform, and grounded AI pro
 ## Key Features
 
 - **Public Storefront (`/`):** Responsive product card grid with live search, stock status badges, and clickable **View Specs** modals rendering full Markdown technical specification sheets.
-- **Hybrid RAG AI Assistant (`POST /chat/`):** Floating multi-turn chat widget (`ChatWidget`) powered by a 2-node **LangGraph** workflow (`retrieve_node` → `generate_node`) and **Gemini 2.5 Flash**. Combines **70% `pgvector` cosine similarity** (`gemini-embedding-001`, 768 dims, HNSW index) with **30% PostgreSQL full-text search** (`TSVECTOR`, GIN index) and renders clickable **source citation chips** that open the exact product's spec sheet modal. The public endpoint is rate limited per visitor (10 a minute, 30 a day) and overall (200 a day).
+- **Hybrid RAG AI Assistant (`POST /chat/`):** Floating multi-turn chat widget (`ChatWidget`) powered by a **LangGraph** workflow (`rewrite_node` → `retrieve_node` → `generate_node` ⇄ `tools_node`) and **Gemini 2.5 Flash**. Combines **70% `pgvector` cosine similarity** (`gemini-embedding-001`, 768 dims, HNSW index) with **30% PostgreSQL full-text search** (`TSVECTOR`, GIN index) and renders clickable **source citation chips** that open the exact product's spec sheet modal. The public endpoint is rate limited per visitor (10 a minute, 30 a day) and overall (200 a day).
+- **Live Stock & Price through MCP:** A read-only **Model Context Protocol** server (`backend/mcp_server.py`) offers `get_stock` and `get_price` tools. Gemini calls them when a question needs current data from the `products` table, for at most two rounds. The agent connects in the same process, so no second service is needed.
+- **Follow-up Questions:** Questions such as "how much are those?" are rewritten from the recent conversation into standalone ones before the spec sheets are searched.
 - **Live Admin Spec Sheet Editor (`/admin/products/:productId/specs`):** Admins can create or update product Markdown specification sheets directly from the UI (`GET`/`POST`/`PUT /products/{product_id}/document`), immediately triggering two-stage chunking (`MarkdownHeaderTextSplitter` + `RecursiveCharacterTextSplitter`) and `pgvector` embedding regeneration.
 - **Role-Based Access Control (RBAC) & Auth:** Supports both Email/Password and **Google OAuth 2.0** authentication with JWT bearer tokens (`admin` vs. `customer` roles). Write endpoints are locked down with a FastAPI `require_admin` dependency that verifies roles directly against PostgreSQL.
 - **Admin Dashboard (`/admin`):** Protected inventory CRUD table plus a **Manage Users** tab (`GET /users/`, `PATCH /users/{user_id}/role`) allowing admins to promote or revoke admin privileges from the UI with a self-demotion safeguard.
@@ -33,8 +35,10 @@ Markdown Specs ──> Two-Stage Chunking (Headers + 600-char chunks, 80 overlap
 
 LIVE CHAT (Every User Message)
 ChatWidget.jsx ──> POST /chat/ ──> LangGraph (rag_agent.py)
-                                     ├── 1. retrieve_node: embed query -> 70% vector + 30% keyword SQL (Top 5)
-                                     └── 2. generate_node: strict-grounded prompt + last 6 turns -> Gemini 2.5 Flash
+                                     ├── 1. rewrite_node:  follow-up + last 6 turns -> standalone question
+                                     ├── 2. retrieve_node: embed question -> 70% vector + 30% keyword SQL (Top 5)
+                                     ├── 3. generate_node: strict-grounded prompt + last 6 turns -> Gemini 2.5 Flash
+                                     └── 4. tools_node:    (only if Gemini asks) MCP get_stock / get_price -> back to 3
                <── JSON { reply, sources[] } (clickable citation chips)
 ```
 
@@ -47,7 +51,7 @@ ChatWidget.jsx ──> POST /chat/ ──> LangGraph (rag_agent.py)
 | **Frontend** | React, Vite, React Router, `react-markdown`, `@react-oauth/google`, Fetch API |
 | **Backend** | Python 3.12, FastAPI, SQLAlchemy, Pydantic v2, `python-jose` (JWT), `passlib` (bcrypt) |
 | **Database & Search** | PostgreSQL, `pgvector` (HNSW cosine index), PostgreSQL Full-Text Search (`TSVECTOR` + GIN) |
-| **AI & Orchestration** | Google Gemini (`gemini-2.5-flash`, `gemini-embedding-001`), LangChain, LangGraph |
+| **AI & Orchestration** | Google Gemini (`gemini-2.5-flash`, `gemini-embedding-001`), LangChain, LangGraph, Model Context Protocol (`mcp` Python SDK) |
 | **Deployment** | Supabase (PostgreSQL + `pgvector`), Render (FastAPI Web Service & Static Site) |
 
 ---
@@ -63,8 +67,9 @@ nexus-catalog/
 │   │   ├── db/               # SQLAlchemy engine & session setup
 │   │   ├── models/           # ORM models (User, Product, ProductDocument, DocumentChunk)
 │   │   ├── schemas/          # Pydantic request/response schemas
-│   │   ├── services/         # RAG ingestion, hybrid retrieval, and LangGraph agent
+│   │   ├── services/         # RAG ingestion, hybrid retrieval, LangGraph agent, and MCP client
 │   │   └── main.py           # App entry point, pgvector setup, dynamic CORS, router wiring
+│   ├── mcp_server.py         # MCP server with the read-only stock and price tools
 │   ├── seed_document.py      # Optional script that adds sample spec sheets to matching products
 │   ├── .env.example
 │   └── requirements.txt
@@ -99,7 +104,7 @@ uvicorn app.main:app --reload
 ```
 Tables (`users`, `products`, `product_documents`, `document_chunks`) and the `pgvector` extension are initialized automatically on startup.
 
-**Chat limits (optional):** `/chat/` is public, so it is rate limited. Defaults are 10 messages a minute and 30 a day per visitor, and 200 a day in total. Change them with `CHAT_LIMIT_PER_MINUTE`, `CHAT_LIMIT_PER_DAY` and `CHAT_LIMIT_TOTAL_PER_DAY`. Behind a proxy such as Render, set `CLIENT_IP_HEADER` to the header that carries the visitor's IP (for example `CF-Connecting-IP`); locally leave it empty. Counts are kept in memory, so they reset when the backend restarts.
+**Chat limits (optional):** `/chat/` is public, so it is rate limited. Defaults are 10 messages a minute and 30 a day per visitor, and 200 a day in total. Change them with `CHAT_LIMIT_PER_MINUTE`, `CHAT_LIMIT_PER_DAY` and `CHAT_LIMIT_TOTAL_PER_DAY`. Behind a proxy such as Render, set `CLIENT_IP_HEADER` to the header that carries the visitor's IP (for example `CF-Connecting-IP`); locally leave it empty. Counts are kept in memory, so they reset when the backend restarts. The limits count messages, not Gemini calls: a follow-up that needs tools can use up to four generation calls.
 
 **Sample spec sheets (optional):** after adding products named Wired Keyboard, Wireless Mechanical Keyboard, Ergonomic Wireless Mouse, Full HD Webcam, 24 Inch QHD Gaming Monitor, Active Noise Canceling Headphones or USB Condenser Microphone, run `python seed_document.py` from `backend/` (with the virtual environment active). Spec sheets can also be written in the admin editor.
 
@@ -116,4 +121,4 @@ npm run dev
 ---
 
 ## Roadmap
-- **Model Context Protocol (MCP) Integration:** Expose live inventory stock and pricing tools to the LangGraph agent via MCP.
+- **Prompt Injection Defences:** Harden the system prompt, treat chat history as untrusted input, and add attack tests.
