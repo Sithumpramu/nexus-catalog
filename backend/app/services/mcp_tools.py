@@ -8,7 +8,7 @@ import asyncio
 import json
 import logging
 
-from mcp.shared.memory import create_connected_server_and_client_session
+from mcp import Client
 
 from mcp_server import mcp
 
@@ -16,8 +16,8 @@ logger = logging.getLogger(__name__)
 
 
 async def _list_tools() -> list[dict]:
-    async with create_connected_server_and_client_session(mcp._mcp_server) as session:
-        result = await session.list_tools()
+    async with Client(mcp) as client: #inmemory transport
+        result = await client.list_tools()
     # The function-tool format that LangChain's bind_tools accepts
     return [
         {
@@ -25,7 +25,7 @@ async def _list_tools() -> list[dict]:
             "function": {
                 "name": tool.name,
                 "description": tool.description,
-                "parameters": tool.inputSchema,
+                "parameters": tool.input_schema,
             },
         }
         for tool in result.tools
@@ -33,12 +33,12 @@ async def _list_tools() -> list[dict]:
 
 
 async def _call_tool(name: str, arguments: dict) -> str:
-    async with create_connected_server_and_client_session(mcp._mcp_server) as session:
-        result = await session.call_tool(name, arguments)
-    if result.isError:
+    async with Client(mcp) as client:
+        result = await client.call_tool(name, arguments)
+    if result.is_error:
         logger.warning("MCP tool %s failed: %s", name, [c.text for c in result.content])
         return "The tool could not get that information."
-    return json.dumps(result.structuredContent)
+    return json.dumps(result.structured_content)
 
 
 def list_tools() -> list[dict]:

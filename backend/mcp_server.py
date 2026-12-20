@@ -1,16 +1,14 @@
 """Read-only MCP server that exposes live stock and price from the products table.
 
-Run from the backend folder: python mcp_server.py
-It talks over stdio, so it waits silently until an MCP client connects.
 """
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server import MCPServer
 
 from app.db.session import SessionLocal
-from app.models import product_document  # noqa: F401  (needed so Product's relationship resolves)
+from app.models import product_document  #  (needed so Product's relationship resolves)
 from app.models.product import Product
 
-mcp = FastMCP("nexus-catalog", log_level="WARNING")
+mcp = MCPServer("nexus-catalog", log_level="WARNING")
 
 
 def find_products(name: str) -> list[Product]:
