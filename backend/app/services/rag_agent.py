@@ -21,6 +21,7 @@ class RAGState(TypedDict):
     product_id: Optional[int]
     retrieved_chunks: List[dict]
     reply: str
+    question: str
     messages: list
     tool_rounds: int
 
@@ -41,7 +42,7 @@ def extract_text_content(content) -> str:
 
 
 def build_rag_graph(db: Session):
-    """Build the LangGraph workflow: retrieve, generate, and MCP tools when the model asks."""
+    """Build the LangGraph workflow: rewrite, retrieve, generate, and MCP tools when the model asks."""
     api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
     if not api_key:
         raise ValueError("Missing GEMINI_API_KEY in environment variables.")
@@ -53,10 +54,31 @@ def build_rag_graph(db: Session):
     )
     llm_with_tools = llm.bind_tools(list_tools())
 
+    def rewrite_node(state: RAGState) -> dict:
+        """Turn a follow-up such as "how much are those" into a question that makes sense on its own."""
+        history = state.get("history", [])[-6:]
+        # A first question has nothing to refer back to, so skip the extra Gemini call
+        if not any(turn.get("role") == "user" for turn in history):
+            return {"question": state["message"]}
+
+        conversation = "\n".join(
+            f"{turn.get('role')}: {turn.get('content', '')[:1000]}" for turn in history
+        )
+        response = llm.invoke([
+            SystemMessage(content=(
+                "Rewrite the last question from a shop visitor so it makes sense on its own. "
+                "Replace words like 'it' or 'those' with the product names from the conversation, "
+                "preferring the most recently discussed ones. If the question is already clear, "
+                "return it unchanged. Reply with the question only and do not answer it."
+            )),
+            HumanMessage(content=f"Conversation:\n{conversation}\n\nLast question: {state['message']}"),
+        ])
+        return {"question": extract_text_content(response.content).strip() or state["message"]}
+
     def retrieve_node(state: RAGState) -> dict:#grabe top 5chunks from rag_retrieval.py
         chunks = hybrid_search_chunks(
             db=db,
-            query=state["message"],
+            query=state["question"],
             top_k=5,
             product_id=state.get("product_id"),
         )
@@ -76,7 +98,9 @@ def build_rag_graph(db: Session):
             "You are the Nexus Catalog AI Product Specialist. Answer the user's question accurately "
             "using ONLY the provided product specification context and the results of your tools. "
             "Stock quantities are not in the specification sheets, so use get_stock for any question "
-            "about stock or availability, with the product name shown in the source headings. "
+            "about stock or availability. Give the tools the product name exactly as written after "
+            "'Source N:' in the headings, not a brand or model name from the text. If a tool returns "
+            "no products, try again with a shorter name such as 'keyboard'. "
             "Include exact numbers, specs, and product names when relevant. "
             "If neither the context nor the tools contain the answer, state clearly that you do not have that information. "
             "Do not invent features, prices or stock."
@@ -93,7 +117,7 @@ def build_rag_graph(db: Session):
 
         messages.append(HumanMessage(content=(
             f"Product Specification Context:\n\n{context_text}\n\n"
-            f"User Question: {state['message']}"
+            f"User Question: {state['question']}"
         )))
         return messages
 
@@ -123,11 +147,13 @@ def build_rag_graph(db: Session):
         return "tools" if state["messages"][-1].tool_calls else END
 
     workflow = StateGraph(RAGState)
+    workflow.add_node("rewrite", rewrite_node)
     workflow.add_node("retrieve", retrieve_node)
     workflow.add_node("generate", generate_node)
     workflow.add_node("tools", tools_node)
 
-    workflow.set_entry_point("retrieve")
+    workflow.set_entry_point("rewrite")
+    workflow.add_edge("rewrite", "retrieve")
     workflow.add_edge("retrieve", "generate")
     workflow.add_conditional_edges("generate", next_step, ["tools", END])
     workflow.add_edge("tools", "generate")
@@ -150,6 +176,7 @@ def ask_product_assistant(
             "product_id": product_id,
             "retrieved_chunks": [],
             "reply": "",
+            "question": "",
             "messages": [],
             "tool_rounds": 0,
         }
