@@ -43,6 +43,8 @@ export function AuthProvider({ children }) {
   );
 }
 
+// The provider and its hook live together on purpose; only fast refresh in dev is affected.
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
   return useContext(AuthContext);
 }

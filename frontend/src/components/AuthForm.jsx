@@ -10,7 +10,6 @@ export default function Form() {
   const [isLogin, setLogin] = useState(true);
   const [email, setemail] = useState("");
   const [password, setpassword] = useState("");
-  const [error, setError] = useState("");
 
   const [isloading, setloading] = useState(false);
   const [statusMsg, setstatusMsg] = useState({ text: "", isError: false });
@@ -42,7 +41,7 @@ export default function Form() {
   };
 
   const handleGoogleSuccess = async (credentialResponse) => {
-    setError("");
+    setstatusMsg({ text: "", isError: false });
     setloading(true);
 
     try {
@@ -50,14 +49,14 @@ export default function Form() {
       login(data.access_token, data.email, data.role);
       navigate(data.role === "admin" ? "/admin" : "/");
     } catch (err) {
-      setError(err.message || "Failed to authenticate with Google");
+      setstatusMsg({ text: err.message || "Failed to authenticate with Google", isError: true });
     } finally {
       setloading(false);
     }
   };
 
   const handleGoogleError = () => {
-    setError("Google sign-in popup was closed or encountered an error");
+    setstatusMsg({ text: "Google sign-in popup was closed or encountered an error", isError: true });
   };
 
   return (

@@ -23,9 +23,23 @@ export default function UserManagement() {
     }
   };
 
+  // First load: `loading` already starts as true, so only set state after the request returns.
   useEffect(() => {
-    loadUsers();
-  }, []);
+    let cancelled = false;
+    apiGetUsers(token)
+      .then((data) => {
+        if (!cancelled) setUsers(data);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message || "Failed to load users.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
 
   const handleToggleRole = async (user) => {
     const nextRole = user.role === "admin" ? "customer" : "admin";

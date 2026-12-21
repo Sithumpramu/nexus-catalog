@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List
@@ -15,6 +17,7 @@ from app.services.rag_ingestion import upsert_product_document
 from sqlalchemy.exc import SQLAlchemyError
 from app.api.deps import require_admin
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/products", tags=["Products"])
 
 
@@ -176,9 +179,10 @@ def create_product_document(
             detail=str(exc),
         ) from exc
     except Exception as exc:
+        logger.exception("Spec sheet ingestion failed for product %s", product_id)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Failed to ingest and embed specification document: {exc}",
+            detail="Failed to ingest and embed the specification document. Please try again.",
         ) from exc
 
     return ProductDocumentResponse(
@@ -239,9 +243,10 @@ def update_product_document(
             detail=str(exc),
         ) from exc
     except Exception as exc:
+        logger.exception("Spec sheet update failed for product %s", product_id)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Failed to update and re-embed specification document: {exc}",
+            detail="Failed to update and re-embed the specification document. Please try again.",
         ) from exc
 
     return ProductDocumentResponse(

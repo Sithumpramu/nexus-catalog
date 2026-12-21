@@ -33,8 +33,22 @@ export default function Dashboard() {
     }
   };
 
+  // First load: `loading` already starts as true, so only set state after the request returns.
   useEffect(() => {
-    loadProducts();
+    let cancelled = false;
+    apiGetProducts()
+      .then((data) => {
+        if (!cancelled) setProducts(data);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message || "Failed to fetch products");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleAddProductClick = () => {

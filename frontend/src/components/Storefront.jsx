@@ -11,21 +11,22 @@ export default function Storefront() {
   const [error, setError] = useState("");
   const [viewingSpecProduct, setViewingSpecProduct] = useState(null);
 
-  const loadProducts = async () => {
-    try {
-      setLoading(true);
-      setError("");
-      const data = await apiGetProducts();
-      setProducts(data);
-    } catch (err) {
-      setError(err.message || "Failed to load catalog products.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  // `loading` already starts as true, so only set state after the request returns.
   useEffect(() => {
-    loadProducts();
+    let cancelled = false;
+    apiGetProducts()
+      .then((data) => {
+        if (!cancelled) setProducts(data);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message || "Failed to load catalog products.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const filteredProducts = products.filter((item) =>
