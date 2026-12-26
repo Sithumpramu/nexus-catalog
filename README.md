@@ -72,7 +72,10 @@ nexus-catalog/
 │   │   └── main.py           # App entry point, pgvector setup, dynamic CORS, router wiring
 │   ├── mcp_server.py         # MCP server with the read-only stock and price tools
 │   ├── seed_document.py      # Optional script that adds sample spec sheets to matching products
+│   ├── tests/                # pytest tests (auth, products, chat, rate limits, MCP tools)
 │   ├── .env.example
+│   ├── pytest.ini
+│   ├── requirements-dev.txt  # Test dependencies
 │   └── requirements.txt
 ├── frontend/
 │   ├── src/
@@ -118,6 +121,27 @@ npm install
 cp .env.example .env   # Fill in VITE_API_URL and VITE_GOOGLE_CLIENT_ID
 npm run dev
 ```
+
+---
+
+## Running the Tests
+
+The backend has `pytest` tests for authentication and roles, product access, the chat endpoint and its rate limits, and the MCP tools. Gemini and Google sign-in are faked, so no real API keys are used. They do not measure answer quality.
+
+The tests need their own database, because they empty every table. Create it once, using the same PostgreSQL server as your `DATABASE_URL`:
+
+```bash
+createdb -U postgres nexus_test
+```
+
+Then run them from the `backend` folder (virtual environment active):
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+The test database is `DATABASE_URL` from `.env` with the name changed to `nexus_test`. To use a different one, set `TEST_DATABASE_URL`; its database name must end in `test`.
 
 ---
 
