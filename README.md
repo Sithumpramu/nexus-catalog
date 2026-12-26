@@ -1,5 +1,7 @@
 # Nexus Catalog — AI-Powered Product Catalog & Hybrid RAG Assistant
 
+[![CI](https://github.com/Sithumpramu/nexus-catalog/actions/workflows/ci.yml/badge.svg)](https://github.com/Sithumpramu/nexus-catalog/actions/workflows/ci.yml)
+
 A full-stack product catalog, inventory management platform, and grounded AI product assistant built with **FastAPI**, **React (Vite)**, **PostgreSQL (`pgvector` + `TSVECTOR`)**, **LangGraph**, and **Google Gemini**.
 
 ---
@@ -142,6 +144,8 @@ pytest
 ```
 
 The test database is `DATABASE_URL` from `.env` with the name changed to `nexus_test`. To use a different one, set `TEST_DATABASE_URL`; its database name must end in `test`.
+
+GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)) runs these tests, plus the frontend lint and build, on every push to `main` and on every pull request.
 
 ---
 
