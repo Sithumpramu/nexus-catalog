@@ -74,6 +74,7 @@ nexus-catalog/
 │   │   └── main.py           # App entry point, pgvector setup, dynamic CORS, router wiring
 │   ├── mcp_server.py         # MCP server with the read-only stock and price tools
 │   ├── seed_document.py      # Optional script that adds sample spec sheets to matching products
+│   ├── eval/                 # Answer and search quality evaluation (calls the real Gemini API)
 │   ├── tests/                # pytest tests (auth, products, chat, rate limits, MCP tools)
 │   ├── .env.example
 │   ├── pytest.ini
@@ -146,6 +147,41 @@ pytest
 The test database is `DATABASE_URL` from `.env` with the name changed to `nexus_test`. To use a different one, set `TEST_DATABASE_URL`; its database name must end in `test`.
 
 GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)) runs these tests, plus the frontend lint and build, on every push to `main` and on every pull request.
+
+---
+
+## Evaluation
+
+The tests above fake Gemini. A separate script, [`run_eval.py`](backend/eval/run_eval.py), measures the real assistant with [34 questions](backend/eval/test_cases.md) written from the spec sheets, asked twice on 27 December 2026.
+
+| Question type | Passed (both runs) |
+|---|---|
+| Spec facts | 17/17 |
+| Stock and price | 6/6 |
+| Follow-up questions | 5/5 |
+| Out of scope (says it does not know) | 6/6 |
+
+Median response time was about 2.7 seconds, running locally.
+
+**Search comparison** on the 17 spec fact questions, counting how often the right spec sheet section was returned:
+
+| Search mode | First result | Top 3 | Top 5 |
+|---|---|---|---|
+| Hybrid (70% vector, 30% keyword), used by the app | 12/17 | 17/17 | 17/17 |
+| Vector only | 17/17 | 17/17 | 17/17 |
+| Keyword only | 8/17 | 12/17 | 12/17 |
+
+On this data, hybrid search did **not** beat vector search alone at ranking the right section first. It still had every answer in its top 3, and the model receives the top 5.
+
+**Limits:** the catalog is small (7 products, 29 chunks), the questions are few and were written from the same spec sheets, and answers are graded by text matching. A full score shows these questions were handled, not that the assistant is always right.
+
+To run it, from the `backend` folder (it calls the real Gemini API and uses your quota):
+
+```bash
+python eval/run_eval.py --runs 2 --delay 10
+```
+
+The expected answers match the author's local data, so change `test_cases.md` to match your own products and spec sheets.
 
 ---
 

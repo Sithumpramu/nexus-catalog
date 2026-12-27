@@ -39,3 +39,6 @@ htmlcov/
 Thumbs.db
 
 /Docs
+
+# Evaluation replies from local runs
+backend/eval/results/

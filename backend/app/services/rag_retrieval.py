@@ -10,6 +10,8 @@ def hybrid_search_chunks(
     query: str,
     top_k: int = 5,
     product_id: Optional[int] = None,
+    vector_weight: float = 0.7,
+    keyword_weight: float = 0.3,
 ) -> List[dict]:
     """
     Perform hybrid retrieval combining vector search (pgvector) cosine similarity and PostgreSQL
@@ -63,7 +65,7 @@ def hybrid_search_chunks(
             content,
             ROUND(CAST(vector_score AS numeric), 4) AS vector_score,
             ROUND(CAST(keyword_score AS numeric), 4) AS keyword_score,
-            ROUND(CAST((0.7 * vector_score + 0.3 * keyword_score) AS numeric), 4) AS hybrid_score
+            ROUND(CAST((CAST(:vector_weight AS float8) * vector_score + CAST(:keyword_weight AS float8) * keyword_score) AS numeric), 4) AS hybrid_score
         FROM normalized
         ORDER BY hybrid_score DESC
         LIMIT :top_k
@@ -73,6 +75,8 @@ def hybrid_search_chunks(
         "query_vector": vector_str,
         "query_text": query,
         "top_k": top_k,
+        "vector_weight": vector_weight,
+        "keyword_weight": keyword_weight,
     }
     if product_id is not None:
         params["product_id"] = product_id
