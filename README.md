@@ -173,12 +173,25 @@ Median response time was about 2.7 seconds, running locally.
 
 On this data, hybrid search did **not** beat vector search alone at ranking the right section first. It still had every answer in its top 3, and the model receives the top 5.
 
+**Second check on [22 new questions](backend/eval/holdout_cases.md)**, mixing exact terms (such as "UVC" or "Bluetooth 5.3") with everyday wording:
+
+| Search mode | First result | Top 3 | Top 5 |
+|---|---|---|---|
+| Hybrid, used by the app | 14/22 | 22/22 | 22/22 |
+| Vector only | 15/22 | 20/22 | 22/22 |
+| Keyword only | 11/22 | 14/22 | 14/22 |
+
+Here hybrid had the right section in its top 3 more often than vector search alone, while vector search was still slightly ahead on the first result. These are small differences on a small set. The new questions were written after seeing the first results, so they are not fully independent.
+
+I also tried a change to the keyword scoring. It reached 17/17 on the first set, but only 13/22 first results on the new one, so it was not kept.
+
 **Limits:** the catalog is small (7 products, 29 chunks), the questions are few and were written from the same spec sheets, and answers are graded by text matching. A full score shows these questions were handled, not that the assistant is always right.
 
 To run it, from the `backend` folder (it calls the real Gemini API and uses your quota):
 
 ```bash
 python eval/run_eval.py --runs 2 --delay 10
+python eval/run_eval.py --retrieval-only --cases holdout_cases.md   # search only, new questions
 ```
 
 The expected answers match the author's local data, so change `test_cases.md` to match your own products and spec sheets.

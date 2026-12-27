@@ -7,6 +7,8 @@ Run from the backend folder:
     python eval/run_eval.py --retrieval-only      search only (cheap: one embedding per question)
     python eval/run_eval.py --ids S1,T1,O1        a small try-out of chosen questions
     python eval/run_eval.py --runs 2 --delay 10   the full evaluation
+    python eval/run_eval.py --retrieval-only --cases holdout_cases.md
+                                                  search comparison on the held-out questions
 """
 
 import argparse
@@ -250,6 +252,7 @@ def main() -> None:
     parser.add_argument("--retrieval-only", action="store_true", help="skip the answers")
     parser.add_argument("--answers-only", action="store_true", help="skip the search comparison")
     parser.add_argument("--ids", help="only these questions, for example S1,T1,O1")
+    parser.add_argument("--cases", default="test_cases.md", help="question file in the eval folder")
     parser.add_argument("--runs", type=int, default=1, help="how many times to ask every question")
     parser.add_argument("--delay", type=float, default=0, help="seconds to wait between questions (rate limits)")
     args = parser.parse_args()
@@ -259,7 +262,7 @@ def main() -> None:
     if engine.url.host not in ("localhost", "127.0.0.1"):
         sys.exit("Refusing to run: DATABASE_URL must point at your local database.")
 
-    cases = load_cases(EVAL_DIR / "test_cases.md")
+    cases = load_cases(EVAL_DIR / args.cases)
     if args.ids:
         wanted = {item.strip().upper() for item in args.ids.split(",")}
         cases = [case for case in cases if case["id"] in wanted]
