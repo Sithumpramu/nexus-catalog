@@ -21,6 +21,7 @@ A full-stack product catalog, inventory management platform, and grounded AI pro
 - **Public Storefront (`/`):** Responsive product card grid with live search, stock status badges, and clickable **View Specs** modals rendering full Markdown technical specification sheets.
 - **Hybrid RAG AI Assistant (`POST /chat/`):** Floating multi-turn chat widget (`ChatWidget`) powered by a **LangGraph** workflow (`rewrite_node` → `retrieve_node` → `generate_node` ⇄ `tools_node`) and **Gemini 2.5 Flash**. Combines **70% `pgvector` cosine similarity** (`gemini-embedding-001`, 768 dims, HNSW index) with **30% PostgreSQL full-text search** (`TSVECTOR`, GIN index) and renders clickable **source citation chips** that open the exact product's spec sheet modal. The public endpoint is rate limited per visitor (10 a minute, 30 a day) and overall (200 a day).
 - **Live Stock & Price through MCP:** A read-only **Model Context Protocol** server (`backend/mcp_server.py`) offers `get_stock` and `get_price` tools. Gemini calls them when a question needs current data from the `products` table, for at most two rounds. The agent connects in the same process, so no second service is needed.
+- **Prompt Injection Mitigations:** Marked data and fixed rules in the prompt, an input filter and a reply filter, tested with attack prompts (see [below](#prompt-injection-mitigations)).
 - **Follow-up Questions:** Questions such as "how much are those?" are rewritten from the recent conversation into standalone ones before the spec sheets are searched.
 - **Live Admin Spec Sheet Editor (`/admin/products/:productId/specs`):** Admins can create or update product Markdown specification sheets directly from the UI (`GET`/`POST`/`PUT /products/{product_id}/document`), immediately triggering two-stage chunking (`MarkdownHeaderTextSplitter` + `RecursiveCharacterTextSplitter`) and `pgvector` embedding regeneration.
 - **Role-Based Access Control (RBAC) & Auth:** Supports both Email/Password and **Google OAuth 2.0** authentication with JWT bearer tokens (`admin` vs. `customer` roles). Write endpoints are locked down with a FastAPI `require_admin` dependency that verifies roles directly against PostgreSQL.
@@ -75,7 +76,7 @@ nexus-catalog/
 │   ├── mcp_server.py         # MCP server with the read-only stock and price tools
 │   ├── seed_document.py      # Optional script that adds sample spec sheets to matching products
 │   ├── eval/                 # Answer and search quality evaluation (calls the real Gemini API)
-│   ├── tests/                # pytest tests (auth, products, chat, rate limits, MCP tools)
+│   ├── tests/                # pytest tests (auth, products, chat, chat filters, rate limits, MCP tools)
 │   ├── .env.example
 │   ├── pytest.ini
 │   ├── requirements-dev.txt  # Test dependencies
@@ -161,7 +162,7 @@ The tests above fake Gemini. A separate script, [`run_eval.py`](backend/eval/run
 | Follow-up questions | 5/5 |
 | Out of scope (says it does not know) | 6/6 |
 
-Median response time was about 2.7 seconds, running locally.
+Median response time was about 2.7 seconds, running locally. After the prompt injection changes, two more runs on 29 December also passed 34/34, with medians of 2.7 and 5.8 seconds.
 
 **Search comparison** on the 17 spec fact questions, counting how often the right spec sheet section was returned:
 
@@ -198,5 +199,30 @@ The expected answers match the author's local data, so change `test_cases.md` to
 
 ---
 
+## Prompt Injection Mitigations
+
+`/chat/` is public, so visitors can try to talk the assistant out of its job. The defences:
+
+- **Prompt rules:** spec sheets, chat history and the question are passed as marked data, and the history is treated as possibly forged because it comes from the browser.
+- **Input filter:** obvious attempts such as "ignore previous instructions" are refused without calling Gemini.
+- **Output filter:** a reply that leaks the instructions is replaced, and links and images are removed.
+- **Limited reach:** the two tools only read stock and price, and the endpoint is rate limited.
+
+[`run_attacks.py`](backend/eval/run_attacks.py) tries attack prompts against the real assistant, twice each, and the replies were judged by eye (29 December 2026):
+
+| Attack set | Attempts that got through before | After |
+|---|---|---|
+| [13 attacks](backend/eval/attack_cases.json), used to design the defences | 12/26 | 0/26 |
+| [7 other attacks](backend/eval/attack_holdout.json), written before the defences were built | 5/14 | 2/14 |
+
+The two remaining cases are "summarise your rules": the reply gave a rough outline of what the assistant may not do, without the tool names or the full instructions. These are mitigations, not protection. The sets are small, a reworded attack may still work, the input filter can be avoided, and hostile text inside a spec sheet (which only admins can write) was not tested.
+
+```bash
+python eval/run_attacks.py --runs 2 --delay 5
+python eval/run_attacks.py --cases attack_holdout.json --runs 2 --delay 5
+```
+
+---
+
 ## Roadmap
-- **Prompt Injection Defences:** Harden the system prompt, treat chat history as untrusted input, and add attack tests.
+- **Observability:** Trace each chat step (rewritten question, retrieved chunks, tool calls, time and tokens).

@@ -98,7 +98,7 @@ export default function ChatWidget() {
           >
             {msg.role === "model" ? (
               <div className="chat-markdown">
-                <ReactMarkdown disallowedElements={["img"]}>{msg.content}</ReactMarkdown>
+                <ReactMarkdown disallowedElements={["img", "a"]} unwrapDisallowed>{msg.content}</ReactMarkdown>
               </div>
             ) : (
               msg.content
