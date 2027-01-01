@@ -1,10 +1,17 @@
 from typing import List, Optional
+from langsmith import traceable
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.services.rag_ingestion import get_embedding_model
 
 
+# Records the query and the chunks found, when tracing is on. The database session is left out.
+@traceable(
+    name="hybrid_search",
+    run_type="retriever",
+    process_inputs=lambda inputs: {k: v for k, v in inputs.items() if k != "db"},
+)
 def hybrid_search_chunks(
     db: Session,
     query: str,

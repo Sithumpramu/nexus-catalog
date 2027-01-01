@@ -22,6 +22,7 @@ A full-stack product catalog, inventory management platform, and grounded AI pro
 - **Hybrid RAG AI Assistant (`POST /chat/`):** Floating multi-turn chat widget (`ChatWidget`) powered by a **LangGraph** workflow (`rewrite_node` → `retrieve_node` → `generate_node` ⇄ `tools_node`) and **Gemini 2.5 Flash**. Combines **70% `pgvector` cosine similarity** (`gemini-embedding-001`, 768 dims, HNSW index) with **30% PostgreSQL full-text search** (`TSVECTOR`, GIN index) and renders clickable **source citation chips** that open the exact product's spec sheet modal. The public endpoint is rate limited per visitor (10 a minute, 30 a day) and overall (200 a day).
 - **Live Stock & Price through MCP:** A read-only **Model Context Protocol** server (`backend/mcp_server.py`) offers `get_stock` and `get_price` tools. Gemini calls them when a question needs current data from the `products` table, for at most two rounds. The agent connects in the same process, so no second service is needed.
 - **Prompt Injection Mitigations:** Marked data and fixed rules in the prompt, an input filter and a reply filter, tested with attack prompts (see [below](#prompt-injection-mitigations)).
+- **Tracing (optional):** With LangSmith switched on, each chat is recorded step by step (see [below](#tracing)).
 - **Follow-up Questions:** Questions such as "how much are those?" are rewritten from the recent conversation into standalone ones before the spec sheets are searched.
 - **Live Admin Spec Sheet Editor (`/admin/products/:productId/specs`):** Admins can create or update product Markdown specification sheets directly from the UI (`GET`/`POST`/`PUT /products/{product_id}/document`), immediately triggering two-stage chunking (`MarkdownHeaderTextSplitter` + `RecursiveCharacterTextSplitter`) and `pgvector` embedding regeneration.
 - **Role-Based Access Control (RBAC) & Auth:** Supports both Email/Password and **Google OAuth 2.0** authentication with JWT bearer tokens (`admin` vs. `customer` roles). Write endpoints are locked down with a FastAPI `require_admin` dependency that verifies roles directly against PostgreSQL.
@@ -224,5 +225,8 @@ python eval/run_attacks.py --cases attack_holdout.json --runs 2 --delay 5
 
 ---
 
-## Roadmap
-- **Observability:** Trace each chat step (rewritten question, retrieved chunks, tool calls, time and tokens).
+## Tracing
+
+Set `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY` in `backend/.env` (or in the host's environment settings) to record each chat in [LangSmith](https://smith.langchain.com). A trace shows the rewritten question, the retrieved chunks, any tool calls, and the time and tokens of each step. It is off by default.
+
+While it is on, visitors' messages, chat history and replies are stored by LangSmith, so do not switch it on where that is not acceptable. Messages stopped by the input filter never reach the workflow and are not traced, and a trace shows the model's reply before the output filter.

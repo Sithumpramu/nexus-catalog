@@ -34,6 +34,9 @@ os.environ["GEMINI_API_KEY"] = "test-gemini-key"
 os.environ["GOOGLE_CLIENT_ID"] = "test-google-client-id"
 os.environ["ADMIN_EMAIL"] = "admin@example.com"
 os.environ["CLIENT_IP_HEADER"] = ""
+# Tests must never send traces, even if the local .env turns tracing on
+os.environ["LANGSMITH_TRACING_V2"] = "false"
+os.environ["LANGSMITH_TRACING"] = "false"
 
 # These imports must come after the environment variables above
 import pytest  # noqa: E402
